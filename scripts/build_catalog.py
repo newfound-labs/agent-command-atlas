@@ -19,7 +19,9 @@ def read_json(path: Path):
 
 
 def write_json(path: Path, value) -> None:
-    path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    with path.open("w", encoding="utf-8") as output:
+        json.dump(value, output, indent=2, ensure_ascii=False)
+        output.write("\n")
 
 
 def slugify(value: str, fallback: str) -> str:
