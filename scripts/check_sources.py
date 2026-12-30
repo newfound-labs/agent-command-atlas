@@ -9,6 +9,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 
@@ -60,10 +61,12 @@ def main() -> int:
     parser.add_argument("--timeout", type=float, default=15, help="seconds per URL (default: 15)")
     args = parser.parse_args()
     failures = 0
-    for tool, url in registered_urls():
-        ok, detail = check_url(url, args.timeout)
-        print(f"{'OK' if ok else 'FAIL'} {tool}: {url} -> {detail}")
-        failures += not ok
+    sources = registered_urls()
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = pool.map(lambda source: check_url(source[1], args.timeout), sources)
+        for (tool, url), (ok, detail) in zip(sources, results):
+            print(f"{'OK' if ok else 'FAIL'} {tool}: {url} -> {detail}")
+            failures += not ok
     if failures:
         print(f"{failures} source URL(s) failed", file=sys.stderr)
         return 1
