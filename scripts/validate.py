@@ -27,10 +27,7 @@ def load_json(path: Path, errors: list[str], root: Path = ROOT) -> Any | None:
         return None
 
 
-def schema_errors(instance: Any, schema: dict[str, Any], label: str) -> list[str]:
-    validator = jsonschema.Draft202012Validator(
-        schema, format_checker=jsonschema.FormatChecker()
-    )
+def schema_errors(instance: Any, validator: jsonschema.Draft202012Validator, label: str) -> list[str]:
     result = []
     for error in sorted(validator.iter_errors(instance), key=lambda item: tuple(map(str, item.path))):
         location = ".".join(str(part) for part in error.path)
@@ -165,13 +162,16 @@ def validate_repository(root: Path = ROOT) -> tuple[list[str], int, int]:
         return errors, 0, 0
 
     entries = load_entries(root, errors)
+    checker = jsonschema.FormatChecker()
+    entry_validator = jsonschema.Draft202012Validator(entry_schema, format_checker=checker)
+    capability_validator = jsonschema.Draft202012Validator(capability_schema, format_checker=checker)
     valid_entries = []
     by_id: dict[str, dict[str, Any]] = {}
     names: dict[tuple[str, str, str], str] = {}
     aliases: dict[tuple[str, str, str], str] = {}
     for path, index, entry in entries:
         label = f"{path.relative_to(root)}:{index}"
-        entry_errors = schema_errors(entry, entry_schema, label)
+        entry_errors = schema_errors(entry, entry_validator, label)
         errors.extend(entry_errors)
         if entry_errors:
             continue
@@ -255,7 +255,7 @@ def validate_repository(root: Path = ROOT) -> tuple[list[str], int, int]:
     valid_capabilities = []
     for index, capability in enumerate(capabilities):
         label = f"data/capabilities.json:{index}"
-        capability_errors = schema_errors(capability, capability_schema, label)
+        capability_errors = schema_errors(capability, capability_validator, label)
         errors.extend(capability_errors)
         if capability_errors:
             continue
